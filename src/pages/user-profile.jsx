@@ -100,7 +100,10 @@ export default function UserProfile() {
             console.log(res.data);
 
             toast.success("Cập nhật thành công!");
-            dispatch(updateUser(res.data.name));
+            dispatch(updateUser({
+                fullName: res.data.name,
+                avatarUrl: res.data.avatarUrl
+            }));
             setUserData(res.data);
             setIsEditing(false);
             setSelectedImage(null);
@@ -210,10 +213,21 @@ export default function UserProfile() {
             <Header />
             <Loading onLoading={isLoading} />
             <div style={styles.container}>
-                <button style={styles.backBtn} onClick={() => window.history.back()}>
+                {/* <button style={styles.backBtn} onClick={() => window.history.back()}>
                     <ArrowLeft size={18} />
                     <span style={{ fontWeight: 600, fontSize: 20 }}>Thông tin cá nhân</span>
-                </button>
+                </button> */}
+                <div style={styles.header}>
+                    <div style={styles.titleWrap}>
+                        <ArrowLeft
+                            style={{ cursor: "pointer", marginRight: 10 }}
+                            onClick={() => navigate(-1)}
+                        />
+                        <div>
+                            <h2 style={styles.title}>Thông tin cá nhân</h2>
+                        </div>
+                    </div>
+                </div>
 
                 <div style={styles.tabs}>
                     <button
@@ -512,14 +526,20 @@ export default function UserProfile() {
 
 const styles = {
     container: { padding: "30px 400px" },
-    backBtn: {
-        background: "none",
-        border: "none",
+    header: {
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        marginBottom: 24,
+    },
+    titleWrap: {
         display: "flex",
         alignItems: "center",
-        gap: 6,
-        marginBottom: 10,
-        cursor: "pointer",
+    },
+    title: {
+        fontSize: 22,
+        fontWeight: 700,
+        margin: 0,
     },
     tabs: {
         display: "flex",

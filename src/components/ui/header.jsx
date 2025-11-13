@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Leaf, Search, Bell, Heart, ShoppingCart, Plus, MessageSquare, User, Wallet, Settings, LogOut } from "lucide-react";
+import { Leaf, Search, Bell, Heart, ShoppingCart, Plus, MessageSquare, User, Wallet, Settings, LogOut, Package } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import { logout } from "../../store/authSlice";
 import { persistor } from "../../store";
@@ -8,23 +8,54 @@ import AuthModal from "../ui/authModal";
 import { useNavigate } from "react-router-dom";
 import { setBalance } from "../../store/walletSlice";
 import api from "../../api/axios";
+import useNotificationsSocket from "../hooks/useNotificationsSocket";
+import useMessagesSocket from "../hooks/useMessagesSocket";
 
 export default function Header({ onSearch }) {
     const [searchTerm, setSearchTerm] = useState("");
+    const navigate = useNavigate();
     const handleSearch = () => {
-        if (onSearch) onSearch(searchTerm);
+        // if (onSearch) onSearch(searchTerm);
+        if (location.pathname !== "/") {
+            navigate(`/?q=${encodeURIComponent(searchTerm)}`);
+        } else {
+            if (onSearch) onSearch(searchTerm);
+        }
     };
+
+
+
     const { balance } = useSelector((state) => state.wallet);
     const { user, isAuthenticated } = useSelector((state) => state.auth);
     const dispatch = useDispatch();
     const [showAuthModal, setShowAuthModal] = useState(false);
     const [authMode, setAuthMode] = useState("login");
-    const navigate = useNavigate();
     const { toggleDropdown, isOpen, stopPropagation } = useDropdownManager();
+    const wishlistCount = useSelector((state) => state.wishlist.items.length);
+    const [notifications, setNotifications] = useState([]);
+
+    useNotificationsSocket(user?.userId, (newNoti) => {
+        setNotifications(prev => [newNoti, ...prev]);
+    });
+
+    const unreadCount = notifications?.filter(n => !n.isRead).length;
+
+    const [totalUnread, setTotalUnread] = useState(0);
+
+    // useMessagesSocket(user?.userId, setTotalUnread);
+    useMessagesSocket(
+        user?.userId,
+        () => { },
+        () => { },
+        setTotalUnread
+    );
+
+    console.log("messUnread", totalUnread);
 
     useEffect(() => {
         if (isAuthenticated) {
             getBalance();
+            getNoti();
         }
     }, [isAuthenticated])
 
@@ -32,6 +63,51 @@ export default function Header({ onSearch }) {
         dispatch(logout());
         persistor.purge();
     };
+
+    const getNoti = async () => {
+        try {
+            const res = await api.get("/api/v1/notifications/me");
+            setNotifications(res.data);
+        } catch (err) {
+            console.error(e);
+        }
+    }
+
+    useEffect(() => {
+        if (!user) return;
+
+        (async () => {
+            try {
+                const res = await api.get("/api/v1/chat/unread");
+                setTotalUnread(res.data);
+            } catch (err) {
+            }
+        })();
+    }, [user]);
+
+    const handleReadNotification = async (notification) => {
+        try {
+            await api.post(`/api/v1/notifications/${notification.id}/read`);
+            setNotifications(prev =>
+                prev.map(n =>
+                    n.id === notification.id ? { ...n, isRead: true } : n
+                )
+            );
+        } catch (e) {
+            console.error(e);
+        }
+    };
+
+    const markAllAsRead = async () => {
+        try {
+            await api.post(`/api/v1/notifications/${user.userId}/read-all`);
+            setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+        } catch (e) {
+            console.error(e);
+        }
+    };
+
+
 
     const getBalance = async () => {
         try {
@@ -53,6 +129,8 @@ export default function Header({ onSearch }) {
             }
         }
     }
+
+
 
     return (
         <>
@@ -105,7 +183,7 @@ export default function Header({ onSearch }) {
                     {user ? (
 
                         <div style={styles.iconGroup}>
-                            <div style={{ position: "relative", display: "flex", gap: 20, alignItems: "center", }}>
+                            <div style={{ position: "relative", display: "flex", gap: 20, alignItems: "center", cursor: 'pointer' }}>
                                 <div onClick={() => navigate("/wallet")} style={{ ...styles.notificationWrapper, display: 'flex', gap: 5 }}>
                                     <Wallet
                                         style={styles.icon}
@@ -127,8 +205,12 @@ export default function Header({ onSearch }) {
                                         onClick={(e) => { e.stopPropagation(); toggleDropdown("notification"); }}
                                         onMouseEnter={(e) => (e.currentTarget.style.color = "#007bff")}
                                         onMouseLeave={(e) => (e.currentTarget.style.color = "#333")}
+
                                     />
-                                    {isOpen("notification") && (
+                                    {unreadCount > 0 && (
+                                        <div style={styles.badge}>{unreadCount}</div>
+                                    )}
+                                    {/* {isOpen("notification") && (
                                         <div onClick={stopPropagation} style={styles.notificationDropdown}>
                                             <div style={styles.notifHeader}>Thông báo</div>
                                             <div style={styles.notifContent}>
@@ -136,17 +218,62 @@ export default function Header({ onSearch }) {
                                                 <p>Chưa có thông báo nào</p>
                                             </div>
                                         </div>
+                                    )} */}
+                                    {isOpen("notification") && (
+                                        <div onClick={stopPropagation} style={styles.notificationDropdown}>
+                                            <div style={styles.notifHeader}>
+                                                Thông báo
+                                                {unreadCount > 0 && (
+                                                    <span
+                                                        onClick={() => markAllAsRead()}
+                                                        style={{ float: 'right', color: '#007bff', cursor: 'pointer', fontSize: 13 }}
+                                                    >
+                                                        Đánh dấu đã đọc hết
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            <div style={{ maxHeight: 350, overflowY: "auto" }}>
+                                                {notifications?.length === 0 ? (
+                                                    <div style={styles.notifContent}>
+                                                        <p>Chưa có thông báo nào</p>
+                                                    </div>
+                                                ) : (
+                                                    notifications?.map((n) => (
+                                                        <div
+                                                            key={n.id}
+                                                            style={{
+                                                                padding: "10px 14px",
+                                                                backgroundColor: n.isRead ? "#fff" : "#eef6ff",
+                                                                borderBottom: "1px solid #eee",
+                                                                cursor: "pointer"
+                                                            }}
+                                                            onClick={() => handleReadNotification(n)}
+                                                        >
+                                                            <div style={{ fontSize: 14, color: "#333" }}>{n.message}</div>
+                                                            <div style={{ fontSize: 12, color: "#888" }}>
+                                                                {new Date(n.createdAt).toLocaleString()}
+                                                            </div>
+                                                        </div>
+                                                    ))
+                                                )}
+                                            </div>
+                                        </div>
                                     )}
+
                                 </div>
 
                                 <div style={styles.notificationWrapper}>
                                     <MessageSquare
                                         style={styles.icon}
                                         size={20}
-                                        // onClick={() => setShowChat(!showChat)}
+                                        onClick={() => navigate("/chat")}
                                         onMouseEnter={(e) => (e.currentTarget.style.color = "#007bff")}
                                         onMouseLeave={(e) => (e.currentTarget.style.color = "#333")}
                                     />
+                                    {totalUnread > 0 && (
+                                        <div style={styles.badge}>{totalUnread}</div>
+                                    )}
                                     {/* {showChat && (
                                         <div style={styles.notificationDropdown}>
                                             <div style={styles.notifHeader}>Tin nhắn</div>
@@ -160,14 +287,22 @@ export default function Header({ onSearch }) {
 
 
 
-                                <Heart
-                                    style={styles.icon}
-                                    size={20}
-                                    onClick={(e) => { e.stopPropagation(); toggleDropdown("favorite"); }}
-                                    onMouseEnter={(e) => (e.currentTarget.style.color = "#007bff")}
-                                    onMouseLeave={(e) => (e.currentTarget.style.color = "#333")}
-                                />
-                                {isOpen("favorite") && (
+                                <div style={styles.iconWrapper}>
+                                    <Heart
+                                        style={styles.icon}
+                                        size={20}
+                                        onClick={(e) => { e.stopPropagation(); navigate("/wishlist") }}
+                                        onMouseEnter={(e) => (e.currentTarget.style.color = "#007bff")}
+                                        onMouseLeave={(e) => (e.currentTarget.style.color = "#333")}
+                                    />
+                                    {wishlistCount > 0 && (
+                                        <div style={styles.badge}>
+                                            {wishlistCount}
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* {isOpen("favorite") && (
                                     <div style={styles.favoriteDropdown}>
                                         <div style={styles.notifHeader}>Yêu thích</div>
                                         <div style={styles.notifContent}>
@@ -175,20 +310,28 @@ export default function Header({ onSearch }) {
 
                                         </div>
                                     </div>
-                                )}
-                                <img onClick={(e) => { e.stopPropagation(); toggleDropdown("personal"); }} style={styles.avatar} />
+                                )} */}
+                                <img src={user.avatarUrl} onClick={(e) => { e.stopPropagation(); toggleDropdown("personal"); }} style={styles.avatar} />
                                 {isOpen("personal") && (
                                     <div style={styles.personalDropdown}>
-                                        <div style={styles.notifHeader}>{user}</div>
+                                        <div style={styles.notifHeader}>{user.fullName}</div>
                                         <div onClick={() => navigate("/me")} style={styles.personalContent}>
                                             <User size={16} />
                                             Thông tin cá nhân
                                         </div>
-                                        <div style={styles.personalContent}>
+                                        <div onClick={() => navigate("/wallet")} style={styles.personalContent}>
                                             <Wallet size={16} />
                                             Ví của tôi
                                         </div>
-                                        <div style={styles.personalContent}>
+                                        <div onClick={() => navigate("/histories")} style={styles.personalContent}>
+                                            <ShoppingCart size={16} />
+                                            Đơn hàng của tôi
+                                        </div>
+                                        <div onClick={() => navigate("/orders")} style={styles.personalContent}>
+                                            <Package size={16} />
+                                            Quản lý đơn hàng bán
+                                        </div>
+                                        <div onClick={() => navigate("/wishlist")} style={styles.personalContent}>
                                             <Heart size={16} />
                                             Sản phẩm yêu thích
                                         </div>
@@ -305,6 +448,10 @@ const styles = {
         cursor: "pointer",
         transition: "0.3s",
     },
+    iconWrapper: {
+        position: 'relative',
+        display: 'inline-block'
+    },
     iconGroup: {
         display: "flex",
         gap: 18
@@ -389,5 +536,22 @@ const styles = {
     fadeIn: {
         from: { opacity: 0, transform: "translateY(-4px)" },
         to: { opacity: 1, transform: "translateY(0)" },
+    },
+    badge: {
+        position: 'absolute',
+        top: -6,
+        right: -6,
+        backgroundColor: "#ff2323",
+        color: 'white',
+        padding: '2px 5px',
+        fontSize: 10,
+        borderRadius: '50%',
+        minWidth: 16,
+        height: 16,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontWeight: 'bold',
+        lineHeight: 1
     },
 };

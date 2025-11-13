@@ -1,11 +1,18 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ArrowLeft, CreditCard, MapPin, ShoppingCart } from "lucide-react";
 import Header from "../components/ui/header";
 import Footer from "../components/ui/footer";
+import axios from "axios";
+import { useSelector } from "react-redux";
+import { useLocation, useNavigate } from "react-router-dom";
+import { STATUS_MAP } from "../constants/mapping";
+import { toast } from "sonner";
+import api from "../api/axios";
 
 export default function Checkout() {
+    const { user } = useSelector((state) => state.auth);
     const [form, setForm] = useState({
-        name: "Nguyễn Văn A",
+        name: user.fullName,
         phone: "",
         address: "",
         city: "",
@@ -13,23 +20,125 @@ export default function Checkout() {
         ward: "",
         note: ""
     });
-
+    const [errors, setErrors] = useState({});
+    const [isLoading, setIsLoading] = useState(false);
+    const [cities, setCities] = useState([]);
+    const [districts, setDistricts] = useState([]);
+    const [wards, setWards] = useState([]);
+    const { balance } = useSelector((state) => state.wallet);
+    const navigate = useNavigate();
     const handleChange = (e) => {
         setForm({ ...form, [e.target.name]: e.target.value });
+        setErrors({ ...errors, [e.target.name]: false });
     };
 
-    const product = {
-        name: "Xe máy điện",
-        price: 35000000,
-        quantity: 2,
-        image: "https://via.placeholder.com/80x80?text=Xe+máy"
+
+
+    useEffect(() => {
+        axios.get("https://provinces.open-api.vn/api/p/").then(res => setCities(res.data));
+    }, []);
+
+    const handleChangeAddress = async (e) => {
+        const { name, value } = e.target;
+        setForm(prev => ({ ...prev, [name]: selectedName }));
+        setErrors(prev => ({ ...prev, [name]: false }));
+        const selectedOption = e.target.options[e.target.selectedIndex];
+        const selectedName = selectedOption.getAttribute("data-name");
+
+        if (name === "city") {
+            const res = await axios.get(`https://provinces.open-api.vn/api/p/${value}?depth=2`);
+            setDistricts(res.data.districts);
+            setWards([]);
+        }
+
+        if (name === "district") {
+            const res = await axios.get(`https://provinces.open-api.vn/api/d/${value}?depth=2`);
+            setWards(res.data.wards);
+        }
     };
 
-    const subtotal = product.price * product.quantity;
-    const shipping = 30000;
-    const total = subtotal + shipping;
-    const wallet = 10000000;
-    const remaining = total - wallet;
+    const { state } = useLocation();
+    const product = state?.product;
+    console.log("aqe", product);
+
+    const handleSubmit = async () => {
+        let hasError = false;
+        const newErrors = {
+            name: false,
+            phone: false,
+            address: false,
+            city: false,
+            district: false,
+            ward: false,
+        };
+
+        if (!form.name.trim()) {
+            newErrors.name = true;
+            hasError = true;
+        }
+        if (!form.phone.trim() || (!/^(0|\+84)\d{9}$/.test(form.phone.trim()))) {
+            newErrors.phone = true;
+            hasError = true;
+        }
+        if (!form.address.trim()) {
+            newErrors.address = true;
+            hasError = true;
+        }
+        if (!form.city.trim()) {
+            newErrors.city = true;
+            hasError = true;
+        }
+        if (!form.district.trim()) {
+            newErrors.district = true;
+            hasError = true;
+        }
+        if (!form.ward.trim()) {
+            newErrors.ward = true;
+            hasError = true;
+        }
+
+        setErrors(newErrors);
+
+        if (hasError) {
+            toast.error("Vui lòng điền đầy đủ thông tin nhận hàng.")
+            return;
+        }
+        setIsLoading(true);
+        try {
+            const formData = {
+                buyerId: Number(user.userId),
+                sellerId: Number(product.user.id),
+                newsId: Number(product.id),
+                price: Number(product.price) || 0,
+                commissionFee: Number((0.05 * product.price).toFixed(2)),
+                netAmount: Number((product.price * 1.05).toFixed(2)),
+                recipientName: form.name.trim(),
+                recipientPhone: form.phone.trim(),
+                address: form.address.trim(),
+                ward: form.ward.trim(),
+                district: form.district.trim(),
+                city: form.city.trim(),
+                note: form.note?.trim() || ""
+            }
+
+            console.log(formData)
+            await api.post(`/api/v1/transaction`, formData);
+            toast.success("Đặt hàng thành công!");
+            navigate("/histories");
+        } catch (err) {
+            if (err.response.data.message ===
+                "News is no longer available" &&
+                err.response.status === 400) {
+                toast.error("Bài đăng không còn hoặc đã được bán.");
+                navigate("/")
+            } else if (err.response.data.message === "Insufficient balance, please top up.") {
+                toast.error("Số dư ví không đủ, vui lòng nạp thêm tiền vào ví.");
+            }
+        } finally {
+            setIsLoading(false);
+        }
+    }
+
 
     return (
         <>
@@ -38,7 +147,7 @@ export default function Checkout() {
                 <div style={styles.container}>
                     <div style={styles.titleRow}>
                         <div>
-                            <ArrowLeft size={18} style={{ marginRight: 8 }} />
+                            <ArrowLeft onClick={() => navigate(-1)} size={18} style={{ marginRight: 8, cursor: 'pointer' }} />
                         </div>
                         <div style={styles.titleLeft}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -47,7 +156,6 @@ export default function Checkout() {
                             </div>
                             <span style={styles.subtitle}>Hoàn tất thông tin để đặt hàng</span>
                         </div>
-
                     </div>
 
                     <div style={styles.mainContent}>
@@ -64,7 +172,10 @@ export default function Checkout() {
                                             name="name"
                                             value={form.name}
                                             onChange={handleChange}
-                                            style={styles.input}
+                                            style={{
+                                                ...styles.input,
+                                                ...(errors.name ? { borderColor: "red" } : {}),
+                                            }}
                                         />
                                     </div>
                                     <div style={styles.inputGroup}>
@@ -74,7 +185,10 @@ export default function Checkout() {
                                             placeholder="Nhập số điện thoại"
                                             value={form.phone}
                                             onChange={handleChange}
-                                            style={styles.input}
+                                            style={{
+                                                ...styles.input,
+                                                ...(errors.phone ? { borderColor: "red" } : {}),
+                                            }}
                                         />
                                     </div>
                                 </div>
@@ -87,7 +201,10 @@ export default function Checkout() {
                                             placeholder="Số nhà, tên đường..."
                                             value={form.address}
                                             onChange={handleChange}
-                                            style={styles.input}
+                                            style={{
+                                                ...styles.input,
+                                                ...(errors.address ? { borderColor: "red" } : {}),
+                                            }}
                                         />
                                     </div>
 
@@ -96,20 +213,38 @@ export default function Checkout() {
                                 <div style={styles.formGroupRow}>
                                     <div style={styles.inputGroup}>
                                         <label style={styles.label}>Tỉnh/Thành phố *</label>
-                                        <select name="city" value={form.city} onChange={handleChange} style={styles.select}>
+                                        <select name="city" value={form.city} onChange={handleChangeAddress} style={{
+                                            ...styles.select,
+                                            ...(errors.city ? { borderColor: "red" } : {}),
+                                        }}>
                                             <option>Chọn tỉnh/thành</option>
+                                            {cities.map(c => (
+                                                <option key={c.code} data-name={c.name} value={c.code}>{c.name}</option>
+                                            ))}
                                         </select>
                                     </div>
                                     <div style={styles.inputGroup}>
                                         <label style={styles.label}>Quận/Huyện *</label>
-                                        <select name="district" value={form.district} onChange={handleChange} style={styles.select}>
+                                        <select name="district" value={form.code} onChange={handleChangeAddress} style={{
+                                            ...styles.select,
+                                            ...(errors.district ? { borderColor: "red" } : {}),
+                                        }}>
                                             <option>Chọn quận/huyện</option>
+                                            {districts.map(c => (
+                                                <option key={c.code} data-name={c.name} value={c.code}>{c.name}</option>
+                                            ))}
                                         </select>
                                     </div>
                                     <div style={styles.inputGroup}>
                                         <label style={styles.label}>Phường/Xã *</label>
-                                        <select name="ward" value={form.ward} onChange={handleChange} style={styles.select}>
+                                        <select name="ward" value={form.ward} onChange={handleChangeAddress} style={{
+                                            ...styles.select,
+                                            ...(errors.ward ? { borderColor: "red" } : {}),
+                                        }}>
                                             <option>Chọn phường/xã</option>
+                                            {wards.map(c => (
+                                                <option key={c.code} data-name={c.name} value={c.code}>{c.name}</option>
+                                            ))}
                                         </select>
                                     </div>
                                 </div>
@@ -130,8 +265,10 @@ export default function Checkout() {
                                         </div>
                                     </div>
                                     <div>
-                                        <div style={styles.walletAmount}>Số dư: 10.000.000 ₫</div>
-                                        <div style={styles.insufficient}>Không đủ số dư</div>
+                                        <div style={styles.walletAmount}>Số dư: {balance.toLocaleString()} ₫</div>
+                                        {balance < product.price && (
+                                            <div style={styles.insufficient}>Không đủ số dư</div>
+                                        )}
                                     </div>
                                 </div>
 
@@ -161,35 +298,32 @@ export default function Checkout() {
                         <div style={styles.rightCol}>
                             <div style={styles.summaryCard}>
                                 <div style={styles.summaryItem}>
-                                    <img src={product.image} alt="product" style={styles.productImg} />
+                                    <img src={product.imageUrls[0]} alt="product" style={styles.productImg} />
                                     <div>
-                                        <div style={styles.productName}>{product.name}</div>
+                                        <div style={styles.productName}>{product.vehicleBrand} {product.vehicleModel} - {STATUS_MAP[product.vehicleStatus]}</div>
                                         <div style={styles.productPrice}>
-                                            {product.quantity} x {product.price.toLocaleString()} ₫
+                                            {product.price.toLocaleString()} ₫
                                         </div>
                                     </div>
                                 </div>
                                 <hr style={styles.divider} />
                                 <div style={styles.summaryLine}>
                                     <span>Tạm tính:</span>
-                                    <span>{subtotal.toLocaleString()} ₫</span>
+                                    <span>{product.price.toLocaleString()} ₫</span>
                                 </div>
-                                {/* <div style={styles.summaryLine}>
-                                    <span>Phí vận chuyển:</span>
-                                    <span>{shipping.toLocaleString()} ₫</span>
-                                </div> */}
+                                <div style={styles.summaryLine}>
+                                    <span>Phí dịch vụ:</span>
+                                    <span>{(0.05 * product.price).toLocaleString()} ₫</span>
+                                </div>
                                 <div style={styles.summaryTotal}>
                                     <span>Tổng cộng:</span>
-                                    <strong>{total.toLocaleString()} ₫</strong>
+                                    <strong>{(product.price + 0.05 * product.price).toLocaleString()} ₫</strong>
                                 </div>
-
-                                <button style={styles.disabledBtn}>Đặt hàng = {total.toLocaleString()} ₫</button>
-
+                                <button onClick={() => handleSubmit()} disabled={product.price > balance} style={product.price > balance ? styles.disabledBtn : styles.enableBtn}>Đặt hàng = {(product.price + 0.01 * product.price).toLocaleString()} ₫</button>
                                 <div style={styles.warning}>
-                                    Vui lòng nạp thêm <span style={{ color: "red", fontWeight: 600 }}>{remaining.toLocaleString()} ₫</span> để thanh toán
+                                    Vui lòng nạp thêm <span style={{ color: "red", fontWeight: 600 }}>{((product.price + 0.05 * product.price) - balance).toLocaleString()} ₫</span> để thanh toán
                                 </div>
-
-                                <button style={styles.topUpBtn}>Nạp tiền ngay</button>
+                                <button onClick={() => navigate("/wallet")} style={styles.topUpBtn}>Nạp tiền ngay</button>
                             </div>
                         </div>
                     </div>
@@ -389,6 +523,16 @@ const styles = {
         borderRadius: 8,
         color: "#fff",
         cursor: "not-allowed",
+        marginBottom: 10,
+    },
+    enableBtn: {
+        width: "100%",
+        padding: "10px 0",
+        backgroundColor: "#2563eb",
+        border: "none",
+        borderRadius: 8,
+        color: "#fff",
+        cursor: "pointer",
         marginBottom: 10,
     },
     warning: {

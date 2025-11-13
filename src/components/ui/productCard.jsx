@@ -2,6 +2,9 @@ import React, { useState } from "react";
 import { Heart, MapPin } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { useDispatch, useSelector } from "react-redux";
+import api from "../../api/axios";
+import { addWishlistItem, removeWishlistItem } from "../../store/wishlistSlice";
 
 function timeAgo(dateString) {
     const d = new Date(dateString);
@@ -12,16 +15,37 @@ function timeAgo(dateString) {
     return `${Math.floor(diff / 86400)} ngày trước`;
 }
 
-export default function ProductCard({ product, onWishlist }) {
+export default function ProductCard({ product }) {
     const navigate = useNavigate();
-    const [liked, setLiked] = useState(false);
+    const dispatch = useDispatch();
+    const { items: wishlist } = useSelector((state) => state.wishlist || { items: [] })
+    const isInWishlist = wishlist?.some(item => item.news.id === product.id);
+    const { isAuthenticated } = useSelector((state) => state.auth);
 
-    const toggleLike = (e) => {
+    const toggleWishlist = async (e) => {
         e.stopPropagation();
-        const newLiked = !liked;
-        setLiked(newLiked);
-        if (onWishlist) onWishlist(product.id, newLiked);
-        toast.success(newLiked ? "Đã thêm vào wishlist ❤️" : "Đã xóa khỏi wishlist 💔");
+        if (!isAuthenticated) return toast.error("Vui lòng đăng nhập để thực hiện chức năng này!");
+
+        try {
+            if (isInWishlist) {
+                dispatch(removeWishlistItem(product.id));
+                await api.delete(`/api/v1/favorite/${product.id}`);
+                toast.success("Đã xoá khỏi wishlist.");
+            } else {
+                dispatch(addWishlistItem({ news: product }));
+                const res = await api.post(`/api/v1/favorite/${product.id}`);
+                toast.success("Đã thêm vào wishlist.");
+
+            }
+        } catch (err) {
+            console.error(err);
+            toast.error("Có lỗi xảy ra khi cập nhật wishlist.");
+            if (isInWishlist) {
+                dispatch(addWishlistItem({ news: product }));
+            } else {
+                dispatch(removeWishlistItem(product.id));
+            }
+        }
     };
 
     return (
@@ -36,16 +60,16 @@ export default function ProductCard({ product, onWishlist }) {
                     size={18}
                     style={{
                         ...styles.heartIcon,
-                        color: liked ? "red" : "#333",
-                        fill: liked ? "red" : "transparent",
+                        color: isInWishlist ? "red" : "#333",
+                        fill: isInWishlist ? "red" : "transparent",
                     }}
-                    onClick={toggleLike}
+                    onClick={toggleWishlist}
                 />
             </div>
 
             <div style={styles.cardBody}>
                 <p style={styles.cardTitle}>{product.title}</p>
-                <p style={styles.cardPrice}>{product.price.toLocaleString()} đ</p>
+                <p style={styles.cardPrice}>{product.price?.toLocaleString()} đ</p>
                 <div style={styles.cardFooter}>
                     <div style={{ display: "flex", gap: 10 }}>
                         <span>{product.vehicleYear}</span>

@@ -1,4 +1,5 @@
 import { createSlice } from '@reduxjs/toolkit'
+import { jwtDecode } from 'jwt-decode'
 
 const initialState = {
   user: null,
@@ -12,15 +13,31 @@ const authSlice = createSlice({
   initialState,
   reducers: {
     setCredentials: (state, action) => {
-      const { user, token, refresh } = action.payload
-      state.user = user
+      const { token, refresh } = action.payload
       state.token = token
       state.refresh = refresh
-      state.isAuthenticated = true
+
+      try {
+        const decoded = jwtDecode(token)
+        state.user = {
+          userId: decoded.userId,
+          fullName: decoded.fullName,
+          email: decoded.sub,
+          roleName: decoded.roleName,
+          avatarUrl: decoded.avatarUrl
+        }
+      } catch (err) {
+        console.error('Invalid token', err)
+        state.user = null
+      }
+
+      state.isAuthenticated = !!state.user
     },
+
     updateUser: (state, action) => {
-      state.user = action.payload;
+      state.user = { ...state.user, ...action.payload }
     },
+
     logout: (state) => {
       state.user = null
       state.token = null

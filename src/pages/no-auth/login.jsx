@@ -19,31 +19,51 @@ export default function Login() {
   const handleLogin = async (e) => {
     e.preventDefault();
     setIsLoading(true)
+    setIsNotVerify(false);
+    setError("");
     try {
       const res = await axios.post("http://localhost:8080/no-auth/login", { email, password }, { withCredentials: true });
-      dispatch(setCredentials({ user: res.data.fullName, token: res.data.access_token, refresh: res.data.refresh_token }));
+      dispatch(setCredentials({ token: res.data.access_token, refresh: res.data.refresh_token }));
       toast.success("Đăng nhập thành công")
       navigate("/");
     } catch (err) {
-      // if (err.response) {
-      //   if (err.response.data.message === "Email is not verified. Please verify your email." && err.response.status === 403) {
-      //     setIsNotVerify(true);
-      //   }
-      //   setError("Email hoặc mật khẩu không đúng!");
+      // if (err.code === "ECONNABORTED") {
+      //   toast.error("Kết nối quá lâu, vui lòng thử đăng nhập lại.");
       // }
-      if (err.code === "ECONNABORTED") {
-        toast.error("Kết nối quá lâu, vui lòng thử đăng nhập lại.");
-      }
-      else if (err.request && !err.response) {
-        toast.error("Không thể kết nối đến máy chủ.");
-      }
-      else if (err.response) {
+      // else if (err.request && !err.response) {
+      //   toast.error("Không thể kết nối đến máy chủ.");
+      // }
+      // else if (err.response) {
+      //   if (
+      //     err.response.data.message ===
+      //     "Email is not verified. Please verify your email." &&
+      //     err.response.status === 403
+      //   ) {
+      //     setIsNotVerify(true);
+      //   } else if (err.response.data.message ===
+      //     "Your account has been deleted." &&
+      //     err.response.status === 403) {
+      //     toast.error("Tài khoản của bạn đã bị xoá khỏi hệ thống.")
+      //   } else if (err.response.status === 401) {
+      //     setError("Email hoặc mật khẩu không đúng!");
+      //   } else {
+      //     toast.error("Đã xảy ra lỗi máy chủ (500).");
+      //   }
+      // }
+      // else {
+      //   toast.error("Đã xảy ra lỗi không xác định.");
+      // }
+
+
+
+      if (err.response) {
         if (
           err.response.data.message ===
           "Email is not verified. Please verify your email." &&
           err.response.status === 403
         ) {
           setIsNotVerify(true);
+          console.log("asdasd")
         } else if (err.response.data.message ===
           "Your account has been deleted." &&
           err.response.status === 403) {
@@ -53,9 +73,6 @@ export default function Login() {
         } else {
           toast.error("Đã xảy ra lỗi máy chủ (500).");
         }
-      }
-      else {
-        toast.error("Đã xảy ra lỗi không xác định.");
       }
     } finally {
       setIsLoading(false);
@@ -106,7 +123,7 @@ export default function Login() {
 
         <button disabled={isLoading} type="submit" style={styles.button}>{isLoading ? "Đang đăng nhập..." : "Đăng nhập"}</button>
 
-        {error && (
+        {(error || isNotVerify) && (
           <p style={{ color: "red", textAlign: "center", marginTop: "8px" }}>
             {isNotVerify ? (
               <>

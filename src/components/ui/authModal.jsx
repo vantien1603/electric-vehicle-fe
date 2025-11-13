@@ -1,11 +1,11 @@
 import React, { useState } from "react";
 import { Eye, EyeOff, X } from "lucide-react";
 import { useDispatch } from "react-redux";
-import axios from "axios";
 import { toast } from "sonner";
 import { setCredentials } from "../../store/authSlice";
 import { Link } from "react-router-dom";
 import { ClipLoader } from "react-spinners";
+import api from "../../api/axios";
 
 export default function AuthModal({ mode, onClose }) {
     const dispatch = useDispatch();
@@ -15,7 +15,7 @@ export default function AuthModal({ mode, onClose }) {
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [errors, setErrors] = useState({});
-
+    const [isNotVerify, setIsNotVerify] = useState(false);
 
     const validateForm = () => {
         const newErrors = {};
@@ -53,8 +53,10 @@ export default function AuthModal({ mode, onClose }) {
     const handleLogin = async (e) => {
         e.preventDefault();
         setIsLoading(true);
+        setIsNotVerify(false);
+        setErrors({});
         try {
-            const res = await axios.post("http://localhost:8080/no-auth/login", {
+            const res = await api.post("/no-auth/login", {
                 email: formData.email,
                 password: formData.password,
             });
@@ -62,14 +64,19 @@ export default function AuthModal({ mode, onClose }) {
             toast.success("Đăng nhập thành công!");
             onClose();
         } catch (err) {
-            if (err.code === "ECONNABORTED") {
-                toast.error("Kết nối quá lâu, vui lòng thử đăng nhập lại.");
-            }
-            else if (err.request && !err.response) {
-                toast.error("Không thể kết nối đến máy chủ.");
-            }
-            else if (err.response) {
-                if (
+            // if (err.code === "ECONNABORTED") {
+            //     toast.error("Kết nối quá lâu, vui lòng thử đăng nhập lại.");
+            // }
+            // else if (err.request && !err.response) {
+            //     toast.error("Không thể kết nối đến máy chủ.");
+            // }
+            // else 
+            if (err.response) {
+                console.log(err.response);
+                if (err.response.status === 401) {
+                    toast.error("Email hoặc mật khẩu không đúng!");
+                }
+                else if (
                     err.response.data.message ===
                     "Email is not verified. Please verify your email." &&
                     err.response.status === 403
@@ -78,16 +85,14 @@ export default function AuthModal({ mode, onClose }) {
                 } else if (err.response.data.message ===
                     "Your account has been deleted." &&
                     err.response.status === 403) {
-                        toast.error("Tài khoản của bạn đã bị xoá khỏi hệ thống.")
-                } else if (err.response.status === 401) {
-                    setErrors("Email hoặc mật khẩu không đúng!");
+                    toast.error("Tài khoản của bạn đã bị xoá khỏi hệ thống.")
                 } else {
                     toast.error("Đã xảy ra lỗi máy chủ (500).");
                 }
             }
-            else {
-                toast.error("Đã xảy ra lỗi không xác định.");
-            }
+            // else {
+            //     toast.error("Đã xảy ra lỗi không xác định.");
+            // }
         } finally {
             setIsLoading(false);
         }
@@ -99,7 +104,7 @@ export default function AuthModal({ mode, onClose }) {
         setIsLoading(true);
 
         try {
-            const res = await axios.post("http://localhost:8080/no-auth/signup", {
+            const res = await api.post("/no-auth/signup", {
                 name: formData.name,
                 email: formData.email,
                 password: formData.password,
@@ -110,13 +115,7 @@ export default function AuthModal({ mode, onClose }) {
                 navigate("/verify", { state: { email: formData.email } });
             }
         } catch (err) {
-            if (err.code === "ECONNABORTED") {
-                toast.error("Kết nối quá lâu, vui lòng thử đăng nhập lại.");
-            }
-            else if (err.request && !err.response) {
-                toast.error("Không thể kết nối đến máy chủ.");
-            }
-            else if (err.response) {
+            if (err.response) {
                 if (
                     err.response.data.message ===
                     "Email is already exist!" &&
@@ -127,9 +126,6 @@ export default function AuthModal({ mode, onClose }) {
                 } else {
                     toast.error("Đã xảy ra lỗi máy chủ (500).");
                 }
-            }
-            else {
-                toast.error("Đã xảy ra lỗi không xác định.");
             }
         } finally {
             setIsLoading(false);
@@ -213,10 +209,29 @@ export default function AuthModal({ mode, onClose }) {
                                             Quên mật khẩu?
                                         </Link>
                                     </div>
-                                    <button type="submit" style={styles.submitBtn}>
+                                    <button disabled={isLoading} type="submit" style={styles.submitBtn}>
                                         Đăng nhập
                                     </button>
-                                    {errors.login && <p style={styles.error}>{errors.login}</p>}
+
+                                    {(errors.login || isNotVerify) &&
+                                        <p style={{ color: "red", textAlign: "center", marginTop: "8px" }}>
+                                            {isNotVerify ? (
+                                                <>
+                                                    Tài khoản của bạn chưa được xác minh.{" "}
+                                                    <Link
+                                                        to="/verify"
+                                                        state={{ email: formData.email }}
+                                                        style={{ color: "#007bff", textDecoration: "underline", cursor: "pointer" }}
+                                                    >
+                                                        Xác minh ngay
+                                                    </Link>
+                                                </>
+                                            ) : (
+                                                errors.login
+                                            )}
+                                        </p>
+                                    }
+                                    {/* <p style={styles.error}>{errors.login}</p>} */}
                                     <div style={styles.footer}>
                                         Chưa có tài khoản?{" "}
                                         <Link onClick={(e) => {

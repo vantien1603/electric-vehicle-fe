@@ -1,47 +1,115 @@
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Heart, MapPin, MessageCircle, Phone, ShoppingBag } from "lucide-react";
 import api from "../api/axios";
 import Header from "../components/ui/header";
 import Footer from "../components/ui/footer";
 import { ClipLoader } from "react-spinners";
+import Loading from "../components/ui/loading";
+import { useDispatch, useSelector } from "react-redux";
+import { toast } from "sonner";
+import { addWishlistItem, removeWishlistItem } from "../store/wishlistSlice";
 
 export default function ProductDetail() {
     const { id } = useParams();
     const [product, setProduct] = useState(null);
     const [selectedImage, setSelectedImage] = useState("");
     const [isLoading, setIsLoading] = useState(false);
+    const dispatch = useDispatch();
+    const { items: wishlist } = useSelector((state) => state.wishlist || { items: [] })
+    const isInWishlist = wishlist?.some(item => item.news.id === product?.id);
+    const { isAuthenticated } = useSelector((state) => state.auth);
+    const navigate = useNavigate();
+
     useEffect(() => {
         setIsLoading(true);
         api.get(`api/v1/news/${id}`).then((res) => setProduct(res.data)).catch((err) => console.error(err)).finally(() => setIsLoading(false));
     }, [id]);
 
+
     if (isLoading) {
         return (
-            <div style={styles.centerBox}>
-                <ClipLoader color="#00a76f" size={55} />
-            </div>
+            <>
+                <Header />
+                <div style={styles.centerBox}>
+                    <ClipLoader color="#00a76f" size={55} />
+                </div>
+            </>
+
         );
     }
     if (!isLoading && !product) {
         return (
-            <div style={styles.emptyBox}>
-                <img
-                    src="https://cdn-icons-png.flaticon.com/512/4076/4076503.png"
-                    alt="empty"
-                    style={styles.emptyIcon}
-                />
-                <p style={styles.emptyText}>Không tìm thấy sản phẩm này</p>
-            </div>
+            <>
+                <Header />
+                <div style={styles.emptyBox}>
+                    <img
+                        src="https://cdn-icons-png.flaticon.com/512/4076/4076503.png"
+                        alt="empty"
+                        style={styles.emptyIcon}
+                    />
+                    <p style={styles.emptyText}>Không tìm thấy sản phẩm này</p>
+                </div>
+            </>
+
         );
     }
+
+    const toggleWishlist = async () => {
+        if (!isAuthenticated) return toast.error("Vui lòng đăng nhập để thực hiện chức năng này!");
+
+        try {
+            if (isInWishlist) {
+                dispatch(removeWishlistItem(product.id));
+                await api.delete(`/api/v1/favorite/${product.id}`);
+                toast.success("Đã xoá khỏi wishlist.");
+            } else {
+                dispatch(addWishlistItem({ news: product }));
+                const res = await api.post(`/api/v1/favorite/${product.id}`);
+                toast.success("Đã thêm vào wishlist.");
+
+            }
+        } catch (err) {
+            console.error(err);
+            toast.error("Có lỗi xảy ra khi cập nhật wishlist.");
+            if (isInWishlist) {
+                dispatch(addWishlistItem({ news: product }));
+            } else {
+                dispatch(removeWishlistItem(product.id));
+            }
+        }
+    };
+
     return (
         <>
             <Header />
+            <Loading onLoading={isLoading} />
+            {(!isLoading && !product) && (
+                <div style={styles.emptyBox}>
+                    <img
+                        src="https://cdn-icons-png.flaticon.com/512/4076/4076503.png"
+                        alt="empty"
+                        style={styles.emptyIcon}
+                    />
+                    <p style={styles.emptyText}>Không tìm thấy sản phẩm này</p>
+                </div>
+            )}
             <div style={styles.container}>
-                <button style={styles.backBtn} onClick={() => window.history.back()}>
-                    <ArrowLeft size={18} /> Chi tiết sản phẩm
-                </button>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <div style={{ display: 'flex' }}>
+                        <button style={styles.backBtn} onClick={() => navigate(-1)}>
+                            <ArrowLeft size={18} />
+                        </button>
+                        Chi tiết sản phẩm
+                    </div>
+                    <Heart style={{
+                        cursor: 'pointer',
+                        color: isInWishlist ? "red" : "#333",
+                        fill: isInWishlist ? "red" : "transparent",
+                    }} size={18} onClick={() => toggleWishlist()} />
+
+                </div>
+
 
                 <div style={styles.mainContent}>
                     {product?.imageUrls?.length > 0 && (
@@ -73,8 +141,6 @@ export default function ProductDetail() {
                     )}
 
 
-
-
                     <div style={styles.infoSection}>
                         <div style={styles.sectionCard}>
                             <p style={{ fontSize: 24 }}>{product.vehicleBrand} {product.vehicleModel} {product.vehicleYear}</p>
@@ -99,21 +165,29 @@ export default function ProductDetail() {
                                 </div>
                                 <div>
                                     <p>{product.user?.name}</p>
-                                    {/* <p style={{ color: "#777", fontSize: 13 }}>⭐ 4.8/5 điểm</p> */}
                                 </div>
                             </div>
-                            <button style={styles.chatBtn}> <MessageCircle size={20} /> Liên hệ {product.contactPhone}</button>
-                            <button style={styles.buyBtn}><ShoppingBag size={20} /> Mua xe</button>
+                            <button
+                                disabled={!isAuthenticated || isLoading}
+                                style={{
+                                    ...styles.chatBtn,
+                                    backgroundColor: (!isAuthenticated || isLoading) ? '#a0a0a0ff' : styles.chatBtn.background,
+                                }}
+                            >
+                                <Phone size={20} /> Gọi điện {isAuthenticated && product.contactPhone}
+                            </button>
+                            <button onClick={() => navigate("/checkout", { state: { product } })} disabled={!isAuthenticated || isLoading} style={styles.buyBtn}><ShoppingBag size={20} /> Mua xe</button>
+                            <button disabled={!isAuthenticated || isLoading} style={styles.buyBtn}><MessageCircle size={20} /> Nhắn tin</button>
                         </div>
 
-                        <div style={styles.sectionCard}>
+                        {/* <div style={styles.sectionCard}>
                             <p style={{ fontSize: 18, fontWeight: 700 }}>Thông tin nhanh</p>
                             <p style={styles.quickInfo}><b style={styles.label}>Danh mục:</b> {product.category.name}</p>
                             <p style={styles.quickInfo}><b style={styles.label}>Tình trạng:</b> {product.vehicleStatus}</p>
                             <p style={styles.quickInfo}><b style={styles.label}>Thương hiệu:</b> {product.vehicleBrand}</p>
                             <p style={styles.quickInfo}><b style={styles.label}>Model:</b> {product.vehicleModel}</p>
                             <p style={styles.quickInfo}><b style={styles.label}>Năm sản xuất:</b> {product.vehicleYear}</p>
-                        </div>
+                        </div> */}
                     </div>
                 </div>
 
@@ -152,7 +226,7 @@ export default function ProductDetail() {
                         </div>
                     </div>
                 </div>
-            </div>
+            </div >
             <Footer />
         </>
     );
@@ -180,7 +254,7 @@ const styles = {
         flex: 2
     },
     mainImage: {
-        maxHeight: 600,
+        maxHeight: 500,
         width: "100%",
         borderRadius: 10,
         objectFit: "cover"
@@ -320,7 +394,10 @@ const styles = {
         fontWeight: 500
     },
     label: {
-        color: '#717182'
+        color: '#6b7280',
+        fontSize: 14,
+        fontWeight: 400,
+
     },
     quickInfo: {
         display: 'flex',
