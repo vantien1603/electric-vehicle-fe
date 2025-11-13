@@ -3,6 +3,8 @@ import { Leaf, Mail } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import Loading from "../../components/ui/loading";
+import api from "../../api/axios";
 
 
 export default function Verify() {
@@ -35,9 +37,10 @@ export default function Verify() {
 
     const handleResend = async () => {
         if (!canResend) return;
+        setIsLoading(true);
         try {
-            const res = await axios.post(
-                "http://localhost:8080/no-auth/resend",
+            const res = await api.post(
+                "/no-auth/resend",
                 {},
                 { params: { email } }
             );
@@ -50,6 +53,7 @@ export default function Verify() {
         } finally {
             setCanResend(false);
             setSeconds(60);
+            setIsLoading(false);
         }
 
     }
@@ -57,7 +61,7 @@ export default function Verify() {
     const handleVerify = async () => {
         setIsLoading(true);
         try {
-            const res = await axios.post("http://localhost:8080/no-auth/verify", {
+            const res = await api.post("/no-auth/verify", {
                 email: email,
                 verificationCode: verifyCode
             });
@@ -72,69 +76,62 @@ export default function Verify() {
         }
     }
     return (
-        <div style={styles.container}>
-            {/* <div style={styles.logo}>
-                <Leaf size={28} color="#00ff55" />
-            </div>
-
-
-            <h2 style={{ fontSize: "20px", fontWeight: "600", marginBottom: "8px" }}>
-                Xác minh email
-            </h2>
-            <p style={{ color: "#555", fontSize: "14px", marginBottom: "32px" }}>
-                Vui lòng kiểm tra hộp thư của bạn
-            </p> */}
-            <div style={styles.card}>
-                <div
-                    style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                    }}
-                >
+        <>
+            <Loading onLoading={isLoading} />
+            <div style={styles.container}>
+                <div style={styles.card}>
                     <div
                         style={{
-                            width: '60px',
-                            height: '60px',
-                            borderRadius: '50%',
-                            backgroundColor: '#bebebeff',
                             display: 'flex',
+                            flexDirection: 'column',
                             justifyContent: 'center',
                             alignItems: 'center',
                         }}
                     >
-                        <Mail size={30} />
+                        <div
+                            style={{
+                                width: '60px',
+                                height: '60px',
+                                borderRadius: '50%',
+                                backgroundColor: '#bebebeff',
+                                display: 'flex',
+                                justifyContent: 'center',
+                                alignItems: 'center',
+                            }}
+                        >
+                            <Mail size={30} />
+                        </div>
+                        <h3 style={styles.heading}>Kiểm tra email của bạn</h3>
+                        <p style={styles.text}>Chúng tôi đã gửi một email xác minh đến</p>
+                        <div style={{ textAlign: 'center' }}>
+                            <span style={{ backgroundColor: '#bebebeff', padding: 5, borderRadius: 6, }}>
+                                {email}
+                            </span>
+                        </div>
                     </div>
-                    <h3 style={styles.heading}>Kiểm tra email của bạn</h3>
-                    <p style={styles.text}>Chúng tôi đã gửi một email xác minh đến</p>
+
+
+                    <p style={styles.text}>Vui lòng kiểm tra hộp thư đến (và cả thư spam) để tìm email từ EcoMarket</p>
+                    <p style={styles.text}>Mã xác minh sẽ hết hạn sau 15 phút</p>
                     <div style={{ textAlign: 'center' }}>
-                        <span style={{ backgroundColor: '#bebebeff', padding: 5, borderRadius: 6, }}>
-                            {email}
-                        </span>
+                        <input
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            placeholder="Mã xác minh"
+                            style={styles.input}
+                            value={verifyCode}
+                            onChange={handleChange}
+                        />
                     </div>
+                    <button onClick={handleVerify} disabled={isLoading} style={styles.button}>Xác minh</button>
+                    <button onClick={handleResend} disabled={!canResend || isLoading} style={styles.subButton}>{canResend ? "Gửi lại mã xác minh" : `Gửi lại sau ${seconds}s`}
+                    </button>
+
                 </div>
-
-
-                <p style={styles.text}>Vui lòng kiểm tra hộp thư đến (và cả thư spam) để tìm email từ EcoMarket</p>
-                <p style={styles.text}>Mã xác minh sẽ hết hạn sau 15 phút</p>
-                <div style={{ textAlign: 'center' }}>
-                    <input
-                        type="text"
-                        inputMode="numeric"
-                        pattern="[0-9]*"
-                        placeholder="Mã xác minh"
-                        style={styles.input}
-                        value={verifyCode}
-                        onChange={handleChange}
-                    />
-                </div>
-                <button onClick={handleVerify} style={styles.button}>Xác minh</button>
-                <button onClick={handleResend} disabled={!canResend} style={styles.subButton}>{canResend ? "Gửi lại mã xác minh" : `Gửi lại sau ${seconds}s`}
-                </button>
-
             </div>
-        </div>
+        </>
+
     );
 
 }

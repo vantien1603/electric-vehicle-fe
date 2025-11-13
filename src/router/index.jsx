@@ -14,6 +14,11 @@ import PostNews from "../pages/post-news";
 import UserProfile from "../pages/user-profile";
 import ProtectedRoute from "./protectedRoute";
 import WalletPage from "../pages/wallet";
+import Wishlist from "../pages/favorite";
+import ApprovalPage from "../pages/manager/ApprovalPage";
+import Transaction from "../pages/transaction-management";
+import OrderPage from "../pages/orderPage";
+import Chat from "../pages/chat";
 const router = createBrowserRouter([
   {
     path: "/",
@@ -64,6 +69,46 @@ const router = createBrowserRouter([
     element: (
       <ProtectedRoute>
         <WalletPage />
+      </ProtectedRoute>
+    )
+  },
+  {
+    path: "/wishlist",
+    element: (
+      <ProtectedRoute>
+        <Wishlist />
+      </ProtectedRoute>
+    )
+  },
+  {
+    path: "/moderation",
+    element: (
+      <ProtectedRoute>
+        <ApprovalPage />
+      </ProtectedRoute>
+    )
+  },
+  {
+    path: "/histories",
+    element: (
+      <ProtectedRoute>
+        <Transaction />
+      </ProtectedRoute>
+    )
+  },
+  {
+    path: "/orders",
+    element: (
+      <ProtectedRoute>
+        <OrderPage />
+      </ProtectedRoute>
+    )
+  },
+  {
+    path: "/chat",
+    element: (
+      <ProtectedRoute>
+        <Chat />
       </ProtectedRoute>
     )
   }

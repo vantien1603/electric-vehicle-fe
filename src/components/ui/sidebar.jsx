@@ -4,7 +4,7 @@ export default function SidebarFilter({ onFilterChange }) {
     const [filters, setFilters] = useState({
         category: [],
         maxPrice: 0,
-        status: [],
+        vehicleStatus: [],
         location: "",
     });
 
@@ -78,32 +78,32 @@ export default function SidebarFilter({ onFilterChange }) {
                 <label>
                     <input
                         type="checkbox"
-                        checked={filters.status.includes("NeedRepair")}
-                        onChange={() => handleCheckbox("status", "NeedRepair")}
+                        checked={filters.vehicleStatus.includes("NeedRepair")}
+                        onChange={() => handleCheckbox("vehicleStatus", "NeedRepair")}
                     />
                     Cần sửa chữa
                 </label>
                 <label>
                     <input
                         type="checkbox"
-                        checked={filters.status.includes("Old")}
-                        onChange={() => handleCheckbox("status", "Old")}
+                        checked={filters.vehicleStatus.includes("Old")}
+                        onChange={() => handleCheckbox("vehicleStatus", "Old")}
                     />
                     Cũ
                 </label>
                 <label>
                     <input
                         type="checkbox"
-                        checked={filters.status.includes("OldBeauty")}
-                        onChange={() => handleCheckbox("status", "OldBeauty")}
+                        checked={filters.vehicleStatus.includes("OldBeauty")}
+                        onChange={() => handleCheckbox("vehicleStatus", "OldBeauty")}
                     />
                     Cũ đẹp
                 </label>
                 <label>
                     <input
                         type="checkbox"
-                        checked={filters.status.includes("LikeNew")}
-                        onChange={() => handleCheckbox("status", "LikeNew")}
+                        checked={filters.vehicleStatus.includes("LikeNew")}
+                        onChange={() => handleCheckbox("vehicleStatus", "LikeNew")}
                     />
                     Như mới
                 </label>

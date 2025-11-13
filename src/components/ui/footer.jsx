@@ -42,9 +42,10 @@ const styles = {
         flexDirection: 'row',
         justifyContent: 'space-around',
         // gridTemplateColumns: "repeat(4, 1fr)",
-        padding: "30px 80px",
-        backgroundColor: "#f9fafb",
+        // padding: "30px 80px",
+        backgroundColor: "#ECECF0",
         borderTop: "1px solid #eee",
+        fontSize:14
     },
     footerColumn: {
         flexDirection: "column",
